@@ -10,9 +10,9 @@ A word game people want to play — an entry for the [make.fun word game bounty]
 
 Letters rain down and stack up in an 8×10 grid. Drag across touching letters to spell a word
 (3 letters or more). A real word clears its tiles and the letters above fall into the gaps;
-a wrong word breaks the combo. Words with the round's lucky letter score double, and each word
-in a row without a miss builds a combo multiplier. If the stack hits the danger line at the
-top, the round is over.
+a wrong word breaks the combo. Words with the round's lucky letter score double, each word
+in a row without a miss builds a combo multiplier, and a word of six letters or more earns
+a +50 long-word bonus. If the stack hits the danger line at the top, the round is over.
 
 ## Controls
 

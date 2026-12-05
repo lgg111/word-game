@@ -115,7 +115,8 @@ export function isWord(text) {
 /**
  * The score for spelling `word`: the letters' points times the word's length, doubled when
  * the word uses the round's lucky letter, then multiplied by the combo (each word in a row
- * without a miss adds a quarter, up to double).
+ * without a miss adds a quarter, up to double). A word of six letters or more earns a flat
+ * +50 long-word bonus on top, so reaching for the long word is always worth it.
  */
 export function scoreWord(word, luckyLetter, combo) {
   const upper = word.toUpperCase();
@@ -124,5 +125,7 @@ export function scoreWord(word, luckyLetter, combo) {
   let score = points * upper.length;
   if (upper.includes(luckyLetter)) score *= 2;
   const comboMult = Math.min(2, 1 + 0.25 * (combo - 1));
-  return Math.round(score * comboMult);
+  score = Math.round(score * comboMult);
+  if (upper.length >= 6) score += 50;
+  return score;
 }

@@ -203,7 +203,7 @@ export function createBoard(random) {
     if (state.popups.length > 6) state.popups.shift();
     state.message = lucky
       ? `LUCKY! "${word.toUpperCase()}" uses ${state.lucky} — +${points}`
-      : `"${word.toUpperCase()}" — +${points}${combo > 1 ? ` (combo x${combo})` : ''}`;
+      : `"${word.toUpperCase()}" — +${points}${combo > 1 ? ` (combo x${combo})` : ''}${word.length >= 6 ? ' — LONG WORD +50!' : ''}`;
     state.messageKind = 'good';
     return { ok: true, events: EVENT_WORD, points, word: word.toUpperCase() };
   }

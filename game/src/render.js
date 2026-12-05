@@ -92,7 +92,7 @@ export function createRenderer(canvas) {
     context.lineWidth = selected || lucky ? 3 : 1.5;
     context.strokeRect(x + 1, y + 1, size - 2, size - 2);
     const colour = selected ? '#1a1d26' : lucky ? PALETTE.lucky : PALETTE.text;
-    text(letter, x + size / 2, y + size / 2, 32, colour, 'center', '700', 'middle');
+    text(letter, x + size / 2, y + size / 2, 34, colour, 'center', '700', 'middle');
     const points = POINTS[letter] ?? 1;
     text(String(points), x + size - 7, y + size - 7, 13, selected ? '#1a1d26' : PALETTE.muted, 'right');
     if (order > 0) {
@@ -134,18 +134,32 @@ export function createRenderer(canvas) {
       if (!tile.active) continue;
       drawTile(tile.letter, cellX(tile.col) + shakeX, tile.y, false, 0, tile.letter === state.lucky, false);
     }
-    // The selection's path, drawn over the tiles.
+    // The selection's path, drawn over the tiles: a wide soft glow under a bright core,
+    // so the drag reads at a glance even when the sheet is shrunk.
     if (state.selection.length > 1) {
+      const points = state.selection.map((cell) => ({
+        x: cellX(cell.col) + GRID.cell / 2 + shakeX,
+        y: cellY(cell.row) + GRID.cell / 2,
+      }));
+      context.globalAlpha = 0.35;
       context.strokeStyle = PALETTE.tileSelected;
-      context.lineWidth = 4;
+      context.lineWidth = 12;
+      context.lineJoin = 'round';
+      context.lineCap = 'round';
       context.beginPath();
-      for (let index = 0; index < state.selection.length; index += 1) {
-        const cell = state.selection[index];
-        const cx = cellX(cell.col) + GRID.cell / 2 + shakeX;
-        const cy = cellY(cell.row) + GRID.cell / 2;
-        if (index === 0) context.moveTo(cx, cy);
-        else context.lineTo(cx, cy);
-      }
+      points.forEach((point, index) => {
+        if (index === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      });
+      context.stroke();
+      context.globalAlpha = 1;
+      context.strokeStyle = PALETTE.tileSelected;
+      context.lineWidth = 5;
+      context.beginPath();
+      points.forEach((point, index) => {
+        if (index === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      });
       context.stroke();
     }
     // The floating score popups.
@@ -162,10 +176,11 @@ export function createRenderer(canvas) {
   }
 
   function drawHud(state, best) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), HUD.scoreX, HUD.top, 30, PALETTE.text, 'left', '700');
-    text(levelLabel(state.level), HUD.levelX, HUD.top, 30, PALETTE.text, 'center', '700');
-    text(bestLabel(best), HUD.bestX, HUD.top, 30, PALETTE.text, 'right', '700');
+    // Baseline 'top' is passed explicitly: text() would otherwise reset it to 'alphabetic'
+    // and the glyphs' tops would be cut off at the canvas edge.
+    text(scoreLabel(state.score), HUD.scoreX, HUD.top, 30, PALETTE.text, 'left', '700', 'top');
+    text(levelLabel(state.level), HUD.levelX, HUD.top, 30, PALETTE.text, 'center', '700', 'top');
+    text(bestLabel(best), HUD.bestX, HUD.top, 30, PALETTE.text, 'right', '700', 'top');
   }
 
   function drawLeftPanel(state) {
@@ -186,6 +201,7 @@ export function createRenderer(canvas) {
       'A real word clears its tiles.',
       'A wrong word breaks the combo.',
       '',
+      '6-letter words earn a +50 bonus.',
       'If the stack hits the top line,',
       'the round is over.',
     ];
@@ -218,7 +234,7 @@ export function createRenderer(canvas) {
     text('YOUR WORD', x + 16, GRID.y + 16, 20, PALETTE.accent, 'left', '700');
     // The word preview, big and readable.
     const shown = word === '' ? '— drag letters to spell —' : word.toUpperCase();
-    text(shown, x + width / 2, WORD_Y + 25, word === '' ? 22 : 44, word === '' ? PALETTE.muted : PALETTE.text, 'center', '700', 'middle');
+    text(shown, x + width / 2, WORD_Y + 25, word === '' ? 22 : 48, word === '' ? PALETTE.muted : PALETTE.text, 'center', '700', 'middle');
     const hint = word.length >= MIN_WORD ? `${word.length} letters — press Enter or SPELL IT` : word === '' ? '' : `${word.length} letter${word.length === 1 ? '' : 's'} — need ${MIN_WORD} or more`;
     if (hint !== '') text(hint, x + width / 2, WORD_Y + 46, 16, PALETTE.muted, 'center');
     // The SPELL and CLEAR buttons.
@@ -245,21 +261,40 @@ export function createRenderer(canvas) {
     text('P pauses · Space starts · Enter spells', x + 16, infoY + 128, 15, PALETTE.muted, 'left');
   }
 
-  function drawPanel(title, lines, prompt) {
+  /**
+   * A centred panel: title, rules lines, an optional accent line for the twist (drawn in the
+   * lucky colour so it reads first), an optional big score line for the game-over screen,
+   * and the prompt. The fill is slightly see-through so the board behind shows at the edges.
+   */
+  function drawPanel(title, lines, prompt, accentLine, bigScore) {
     const width = 640;
     const lineHeight = 32;
-    const height = 150 + lines.length * lineHeight + 80;
+    let height = 150 + lines.length * lineHeight + 80;
+    if (accentLine) height += lineHeight;
+    if (bigScore) height += 56;
     const x = (FIELD.width - width) / 2;
     const y = (FIELD.height - height) / 2;
+    context.globalAlpha = 0.92;
     context.fillStyle = PALETTE.panel;
     context.fillRect(x, y, width, height);
+    context.globalAlpha = 1;
     context.strokeStyle = PALETTE.panelEdge;
     context.lineWidth = 2;
     context.strokeRect(x, y, width, height);
     context.textBaseline = 'alphabetic';
     text(title, FIELD.width / 2, y + 72, 46, PALETTE.text, 'center', '700');
+    let cursor = y + 128;
+    if (bigScore) {
+      text(bigScore, FIELD.width / 2, cursor + 28, 44, PALETTE.accent, 'center', '700');
+      cursor += 56;
+    }
     for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + 128 + index * lineHeight, 21, PALETTE.muted, 'center');
+      text(lines[index], FIELD.width / 2, cursor + index * lineHeight, 21, PALETTE.muted, 'center');
+    }
+    cursor += lines.length * lineHeight;
+    if (accentLine) {
+      text(accentLine, FIELD.width / 2, cursor, 22, PALETTE.lucky, 'center', '700');
+      cursor += lineHeight;
     }
     text(prompt, FIELD.width / 2, y + height - 36, 23, PALETTE.accent, 'center', '700');
   }
@@ -268,12 +303,11 @@ export function createRenderer(canvas) {
     'Letters rain down and stack up. Drag across',
     'touching letters to spell a word — 3 letters',
     'or more. A real word clears its tiles; a',
-    'wrong word breaks the combo. Words with the',
-    'lucky letter score double. If the stack hits',
-    'the top line, the round is over.',
+    'wrong word breaks the combo.',
     '',
     'Drag letters · Enter spells · Backspace clears · P pauses',
   ];
+  const TITLE_TWIST = '★ Spell with the lucky letter — it scores DOUBLE ★';
   const PAUSED_LINES = ['The letters will wait for you.'];
   const OVER_LINES = ['', '', ''];
 
@@ -288,14 +322,14 @@ export function createRenderer(canvas) {
     drawRightPanel(boardState, word);
     drawHud(boardState, best);
     if (screen === SCREEN_TITLE) {
-      drawPanel('WORD AVALANCHE', TITLE_LINES, 'Press Space or click to play');
+      drawPanel('WORD AVALANCHE', TITLE_LINES, 'Press Space or click to play', TITLE_TWIST, null);
     } else if (screen === SCREEN_PAUSED) {
-      drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
+      drawPanel('Paused', PAUSED_LINES, 'Press P to resume', null, null);
     } else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = `Score ${boardState.score}  ·  ${boardState.words} words spelled`;
+      OVER_LINES[0] = `${boardState.words} words spelled`;
       OVER_LINES[1] = `Best word: ${boardState.bestWord === '' ? '—' : `${boardState.bestWord} (+${boardState.bestScore})`}`;
       OVER_LINES[2] = `Best score: ${best}`;
-      drawPanel('The avalanche won', OVER_LINES, 'Press Space or click to play again');
+      drawPanel('The avalanche won', OVER_LINES, 'Press Space or click to play again', null, `SCORE ${boardState.score}`);
     }
   }
 
